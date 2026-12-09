@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>発表者ランダム選出ルーレット</title>
+    <!-- Google Fonts: Noto Sans JP & Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Poppins:wght@700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* =========================================
+           CSS変数・基本リセット
+           ========================================= */
+        :root {
+            --bg-gradient-1: #0f172a;
+            --bg-gradient-2: #1e1b4b;
+            --card-bg: rgba(255, 255, 255, 0.08);
+            --card-border: rgba(255, 255, 255, 0.16);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-primary: #6366f1;
+            --accent-secondary: #ec4899;
+            --accent-gold: #fbbf24;
+            --success: #10b981;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background: radial-gradient(circle at top left, var(--bg-gradient-2), var(--bg-gradient-1));
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* 背景の装飾用オーブ */
+        .bg-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            z-index: 0;
+            opacity: 0.45;
+            pointer-events: none;
+            animation: floatOrb 10s ease-in-out infinite alternate;
+        }
+
+        .orb-1 {
+            width: 300px;
+            height: 300px;
+            background: var(--accent-primary);
+            top: -50px;
+            left: -50px;
+        }
+
+        .orb-2 {
+            width: 350px;
+            height: 350px;
+            background: var(--accent-secondary);
+            bottom: -80px;
+            right: -60px;
+            animation-delay: -5s;
+        }
+
+        @keyframes floatOrb {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(30px, 20px) scale(1.1); }
+        }
+
+        /* 紙吹雪用キャンバス */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* =========================================
+           メインコンテナ（グラスモーフィズム）
+           ========================================= */
+        .app-container {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 580px;
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: 28px;
+            padding: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 1.75rem;
+        }
+
+        /* ヘッダー */
+        header {
+            text-align: center;
+        }
+
+        .badge {
+            display: inline-block;
+            font-family: 'Poppins', 'Noto Sans JP', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 0.35rem 0.9rem;
+            border-radius: 999px;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.3), rgba(236, 72, 153, 0.3));
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e0e7ff;
+            margin-bottom: 0.6rem;
+        }
+
+        h1 {
+            font-size: clamp(1.5rem, 4vw, 2rem);
+            font-weight: 900;
+            letter-spacing: 0.02em;
+            background: linear-gradient(to right, #ffffff, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* =========================================
+           メインステージ（発表者表示エリア）
+           ========================================= */
+        .stage-box {
+            position: relative;
+            background: rgba(15, 23, 42, 0.65);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 22px;
+            padding: 2.2rem 1.5rem;
+            text-align: center;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .stage-box.is-spinning {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 30px rgba(99, 102, 241, 0.35);
+        }
+
+        .stage-box.is-revealed {
+            border-color: var(--accent-gold);
+            box-shadow: 0 0 35px rgba(251, 191, 36, 0.35);
+        }
+
+        .order-label {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--accent-gold);
+            margin-bottom: 0.5rem;
+            min-height: 1.5rem;
+            letter-spacing: 0.08em;
+        }
+
+        .presenter-display {
+            font-size: clamp(2.4rem, 8vw, 3.6rem);
+            font-weight: 900;
+            line-height: 1.2;
+            letter-spacing: 0.05em;
+            color: #ffffff;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            user-select: none;
+        }
+
+        .presenter-display.placeholder {
+            font-size: clamp(1.2rem, 4vw, 1.5rem);
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        /* ルーレット回転中の揺れアニメーション */
+        .presenter-display.spinning-text {
+            color: #a5b4fc;
+            animation: slotBlur 0.12s infinite alternate;
+        }
+
+        @keyframes slotBlur {
+            0% { transform: translateY(-4px) scale(0.98); filter: blur(1px); }
+            100% { transform: translateY(4px) scale(1.02); filter: blur(0px); }
+        }
+
+        /* 決定時のポップ＆グローアニメーション */
+        .presenter-display.pop-reveal {
+            animation: popBounce 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            background: linear-gradient(135deg, #ffffff 20%, #fde68a 60%, #f59e0b 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 4px 16px rgba(251, 191, 36, 0.45));
+        }
+
+        @keyframes popBounce {
+            0% { transform: scale(0.4); opacity: 0; }
+            55% { transform: scale(1.18); opacity: 1; }
+            75% { transform: scale(0.95); }
+            100% { transform: scale(1); }
+        }
+
+        /* スポットライトの光輪エフェクト */
+        .spotlight-ring {
+            position: absolute;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            border: 3px dashed rgba(251, 191, 36, 0.35);
+            pointer-events: none;
+            opacity: 0;
+            transform: scale(0.6);
+        }
+
+        .stage-box.is-revealed .spotlight-ring {
+            animation: ringExpand 1.2s ease-out forwards;
+        }
+
+        @keyframes ringExpand {
+            0% { opacity: 0.9; transform: scale(0.5) rotate(0deg); }
+            100% { opacity: 0; transform: scale(1.6) rotate(90deg); }
+        }
+
+        /* =========================================
+           コントロールボタンエリア
+           ========================================= */
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .btn-primary {
+            position: relative;
+            width: 100%;
+            padding: 1.1rem 1.5rem;
+            font-family: inherit;
+            font-size: 1.25rem;
+            font-weight: 900;
+            color: #ffffff;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border: none;
+            border-radius: 16px;
+            cursor: pointer;
+            box-shadow: 0 10px 25px -5px rgba(236, 72, 153, 0.45);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            touch-action: manipulation;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 30px -5px rgba(236, 72, 153, 0.65);
+        }
+
+        .btn-primary:active:not(:disabled) {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .sub-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .btn-secondary {
+            flex: 1;
+            padding: 0.65rem 1rem;
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 700;
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.2s ease, transform 0.15s ease;
+            touch-action: manipulation;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .btn-secondary:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        .btn-secondary:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* =========================================
+           候補者ステータス＆発表順リスト
+           ========================================= */
+        .section-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.25rem;
+        }
+
+        @media (min-width: 520px) {
+            .section-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .panel {
+            background: rgba(15, 23, 42, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 18px;
+            padding: 1.1rem;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.85rem;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .count-pill {
+            background: rgba(255, 255, 255, 0.1);
+            color: #f8fafc;
+            padding: 0.15rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+        }
+
+        /* 候補者チップ一覧 */
+        .candidates-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .candidate-chip {
+            padding: 0.45rem 0.85rem;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            background: rgba(99, 102, 241, 0.2);
+            border: 1px solid rgba(99, 102, 241, 0.4);
+            color: #e0e7ff;
+            transition: all 0.35s ease;
+        }
+
+        /* 選出済みの候補者チップ */
+        .candidate-chip.selected {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.08);
+            color: #64748b;
+            text-decoration: line-through;
+            transform: scale(0.95);
+        }
+
+        /* 選出順リスト */
+        .order-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .order-item {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            padding: 0.45rem 0.75rem;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 0.95rem;
+            font-weight: 700;
+            min-height: 2.35rem;
+            transition: all 0.3s ease;
+        }
+
+        .order-item.filled {
+            background: linear-gradient(90deg, rgba(251, 191, 36, 0.16), rgba(255, 255, 255, 0.05));
+            border-color: rgba(251, 191, 36, 0.35);
+            animation: slideInRight 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes slideInRight {
+            0% { opacity: 0; transform: translateX(-12px); }
+            100% { opacity: 1; transform: translateX(0); }
+        }
+
+        .order-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.5rem;
+            height: 1.5rem;
+            border-radius: 50%;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 900;
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .order-item.filled .order-num {
+            background: var(--accent-gold);
+            color: #0f172a;
+        }
+
+        .order-name {
+            color: var(--text-muted);
+        }
+
+        .order-item.filled .order-name {
+            color: #ffffff;
+        }
+
+        /* トースト通知メッセージ */
+        .toast {
+            position: fixed;
+            bottom: 1.5rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #f8fafc;
+            padding: 0.75rem 1.4rem;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+            z-index: 100;
+            opacity: 0;
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 背景装飾 -->
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+
+    <!-- 紙吹雪エフェクト用Canvas -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- メインアプリカード -->
+    <main class="app-container">
+        <header>
+            <div class="badge">PRESENTATION ROULETTE</div>
+            <h1>発表者ランダム選出</h1>
+        </header>
+
+        <!-- メインステージ（発表者表示） -->
+        <section class="stage-box" id="stage-box" aria-live="polite">
+            <div class="spotlight-ring"></div>
+            <div class="order-label" id="order-label">READY TO START</div>
+            <div class="presenter-display placeholder" id="presenter-display">
+                「選出」ボタンを押してください
+            </div>
+        </section>
+
+        <!-- 操作ボタン -->
+        <section class="controls">
+            <button type="button" class="btn-primary" id="select-btn">
+                <span id="btn-icon">🎲</span>
+                <span id="btn-text">選出</span>
+            </button>
+            <div class="sub-controls">
+                <button type="button" class="btn-secondary" id="reset-btn">
+                    🔄 順番をリセット
+                </button>
+                <button type="button" class="btn-secondary" id="shuffle-members-btn">
+                    👥 候補者5名を入れ替え
+                </button>
+            </div>
+        </section>
+
+        <!-- 候補者一覧 & 決定した発表順 -->
+        <section class="section-grid">
+            <!-- 候補者プール -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span>発表候補者</span>
+                    <span class="count-pill" id="remaining-count">残り 5 名</span>
+                </div>
+                <div class="candidates-list" id="candidates-list"></div>
+            </div>
+
+            <!-- 発表順リスト -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span>決定した発表順</span>
+                    <span class="count-pill" id="selected-count">0 / 5</span>
+                </div>
+                <ol class="order-list" id="order-list"></ol>
+            </div>
+        </section>
+    </main>
+
+    <!-- 通知用トースト -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        /**
+         * 発表者ランダム選出Webアプリケーション
+         * 5名の候補者から重複なしで順番にランダム選出し、アニメーション付きで表示します。
+         */
+        (function () {
+            // 日本姓のサンプルプール（候補者入れ替え用にも活用）
+            const JAPANESE_SURNAMES = [
+                '佐藤', '鈴木', '高橋', '田中', '伊藤',
+                '渡辺', '山本', '中村', '小林', '加藤',
+                '吉田', '山田', '佐々木', '山口', '松本',
+                '井上', '木村', '林', '斎藤', '清水',
+                '山崎', '森', '池田', '橋本', '阿部',
+                '石川', '山下', '中島', '石井', '小川'
+            ];
+
+            // アプリケーション状態
+            const state = {
+                candidates: [],       // 現在の5名の候補者リスト
+                remaining: [],        // 未選出の候補者リスト
+                selectedOrder: [],    // 選出済みの発表者リスト（順番通り）
+                isAnimating: false    // ルーレット演出中フラグ
+            };
+
+            // DOM要素の参照
+            const stageBox = document.getElementById('stage-box');
+            const orderLabel = document.getElementById('order-label');
+            const presenterDisplay = document.getElementById('presenter-display');
+            const selectBtn = document.getElementById('select-btn');
+            const btnIcon = document.getElementById('btn-icon');
+            const btnText = document.getElementById('btn-text');
+            const resetBtn = document.getElementById('reset-btn');
+            const shuffleMembersBtn = document.getElementById('shuffle-members-btn');
+            const candidatesListEl = document.getElementById('candidates-list');
+            const orderListEl = document.getElementById('order-list');
+            const remainingCountEl = document.getElementById('remaining-count');
+            const selectedCountEl = document.getElementById('selected-count');
+            const toastEl = document.getElementById('toast');
+
+            // 紙吹雪用Canvasセットアップ
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            let confettiParticles = [];
+            let confettiAnimId = null;
+
+            /**
+             * Canvasサイズをウィンドウに合わせる
+             */
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            /**
+             * トースト通知を表示
+             */
+            let toastTimer = null;
+            function showToast(message) {
+                toastEl.textContent = message;
+                toastEl.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toastEl.classList.remove('show');
+                }, 2400);
+            }
+
+            /**
+             * 配列からランダムに指定個数を重複なしで取得（Fisher-Yatesシャッフル）
+             */
+            function pickRandomSurnames(count) {
+                const pool = [...JAPANESE_SURNAMES];
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+                return pool.slice(0, count);
+            }
+
+            /**
+             * 候補者5名を初期化して順番をリセット
+             */
+            function initMembers(useDefaultInitial = false) {
+                if (state.isAnimating) return;
+
+                // 初回は分かりやすい代表的な5姓、入れ替え時はランダムに5姓を生成
+                state.candidates = useDefaultInitial
+                    ? ['佐藤', '鈴木', '高橋', '田中', '伊藤']
+                    : pickRandomSurnames(5);
+
+                resetOrder(false);
+            }
+
+            /**
+             * 選出順のみをリセット（同じ5名でやり直す）
+             */
+            function resetOrder(notify = true) {
+                if (state.isAnimating) return;
+
+                state.remaining = [...state.candidates];
+                state.selectedOrder = [];
+
+                // ステージ表示を初期状態に戻す
+                stageBox.classList.remove('is-spinning', 'is-revealed');
+                orderLabel.textContent = 'READY TO START';
+                presenterDisplay.className = 'presenter-display placeholder';
+                presenterDisplay.textContent = '「選出」ボタンを押してください';
+
+                // ボタン表示を戻す
+                selectBtn.disabled = false;
+                btnIcon.textContent = '🎲';
+                btnText.textContent = '選出';
+
+                renderLists();
+
+                if (notify) {
+                    showToast('発表順をリセットしました');
+                }
+            }
+
+            /**
+             * 候補者リストと発表順リストのUIを描画
+             */
+            function renderLists() {
+                // 候補者チップ一覧
+                candidatesListEl.innerHTML = '';
+                state.candidates.forEach((name) => {
+                    const isSelected = state.selectedOrder.includes(name);
+                    const chip = document.createElement('div');
+                    chip.className = `candidate-chip ${isSelected ? 'selected' : ''}`;
+                    chip.textContent = `${name} さん`;
+                    candidatesListEl.appendChild(chip);
+                });
+
+                // 発表順リスト（1番目〜5番目）
+                orderListEl.innerHTML = '';
+                for (let i = 0; i < 5; i++) {
+                    const name = state.selectedOrder[i];
+                    const li = document.createElement('li');
+                    li.className = `order-item ${name ? 'filled' : ''}`;
+
+                    const numSpan = document.createElement('span');
+                    numSpan.className = 'order-num';
+                    numSpan.textContent = i + 1;
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'order-name';
+                    nameSpan.textContent = name ? `${name} さん` : '未決定';
+
+                    li.appendChild(numSpan);
+                    li.appendChild(nameSpan);
+                    orderListEl.appendChild(li);
+                }
+
+                // カウント表示の更新
+                remainingCountEl.textContent = `残り ${state.remaining.length} 名`;
+                selectedCountEl.textContent = `${state.selectedOrder.length} / 5`;
+            }
+
+            /**
+             * 「選出」ボタン押下時のメイン処理（ルーレット演出 + ランダム決定）
+             */
+            function handleSelectPresenter() {
+                if (state.isAnimating || state.remaining.length === 0) return;
+
+                state.isAnimating = true;
+                selectBtn.disabled = true;
+                resetBtn.disabled = true;
+                shuffleMembersBtn.disabled = true;
+
+                const nextOrderNumber = state.selectedOrder.length + 1;
+
+                // 残り1名の場合は短めの演出、複数名残っている場合はドラムロール演出
+                const isLastOne = state.remaining.length === 1;
+                const spinDuration = isLastOne ? 650 : 1350;
+
+                // 当選者を事前にランダム決定
+                const randomIndex = Math.floor(Math.random() * state.remaining.length);
+                const chosenPresenter = state.remaining[randomIndex];
+
+                // ステージを回転中状態に変更
+                stageBox.classList.remove('is-revealed');
+                stageBox.classList.add('is-spinning');
+                orderLabel.textContent = `第 ${nextOrderNumber} 発表者を抽選中...`;
+                presenterDisplay.className = 'presenter-display spinning-text';
+
+                // ルーレット切り替えアニメーション（徐々に減速）
+                const startTime = performance.now();
+                let lastSwitchTime = 0;
+                let displayIndex = 0;
+
+                function spinStep(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / spinDuration, 1);
+
+                    // イージングに応じて切り替え間隔を広げる（最初は45ms、終盤は180ms）
+                    const currentInterval = 45 + Math.pow(progress, 2) * 140;
+
+                    if (now - lastSwitchTime >= currentInterval) {
+                        // 残り候補（1名のみの場合は全候補からダミー回転）から名前を切り替え表示
+                        const spinPool = state.remaining.length > 1 ? state.remaining : state.candidates;
+                        const candidateName = spinPool[displayIndex % spinPool.length];
+                        presenterDisplay.textContent = `${candidateName} さん`;
+                        displayIndex++;
+                        lastSwitchTime = now;
+                    }
+
+                    if (progress < 1) {
+                        requestAnimationFrame(spinStep);
+                    } else {
+                        finalizeSelection(chosenPresenter, nextOrderNumber);
+                    }
+                }
+
+                requestAnimationFrame(spinStep);
+            }
+
+            /**
+             * 選出確定時の表示更新と祝賀アニメーション
+             */
+            function finalizeSelection(chosenPresenter, orderNumber) {
+                // 状態を更新
+                state.remaining = state.remaining.filter((name) => name !== chosenPresenter);
+                state.selectedOrder.push(chosenPresenter);
+
+                // ステージ表示を更新（ポップアニメーション）
+                stageBox.classList.remove('is-spinning');
+                // スポットライトリングのアニメーションを再トリガーするため一度reflow
+                void stageBox.offsetWidth;
+                stageBox.classList.add('is-revealed');
+
+                orderLabel.textContent = `🎉 第 ${orderNumber} 発表者 🎉`;
+                presenterDisplay.className = 'presenter-display pop-reveal';
+                presenterDisplay.textContent = `${chosenPresenter} さん`;
+
+                // リストを再描画
+                renderLists();
+
+                // 紙吹雪を発射
+                launchConfetti(state.remaining.length === 0 ? 110 : 55);
+
+                // ボタン状態を更新
+                state.isAnimating = false;
+                resetBtn.disabled = false;
+                shuffleMembersBtn.disabled = false;
+
+                if (state.remaining.length > 0) {
+                    selectBtn.disabled = false;
+                    btnIcon.textContent = '🎲';
+                    btnText.textContent = `次の発表者を選出（残り${state.remaining.length}名）`;
+                } else {
+                    selectBtn.disabled = true;
+                    btnIcon.textContent = '✨';
+                    btnText.textContent = '全員の発表順が決定しました！';
+                }
+            }
+
+            /**
+             * 紙吹雪（Confetti）パーティクル生成＆アニメーション
+             */
+            function launchConfetti(count = 60) {
+                const colors = ['#fbbf24', '#ec4899', '#6366f1', '#10b981', '#38bdf8', '#f43f5e'];
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height * 0.42;
+
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 4 + Math.random() * 9;
+                    confettiParticles.push({
+                        x: centerX + (Math.random() - 0.5) * 80,
+                        y: centerY + (Math.random() - 0.5) * 40,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 4,
+                        size: 6 + Math.random() * 6,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        rotation: Math.random() * 360,
+                        rotationSpeed: (Math.random() - 0.5) * 12,
+                        gravity: 0.24,
+                        drag: 0.98,
+                        alpha: 1
+                    });
+                }
+
+                if (!confettiAnimId) {
+                    animateConfetti();
+                }
+            }
+
+            function animateConfetti() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                confettiParticles.forEach((p) => {
+                    p.vx *= p.drag;
+                    p.vy = p.vy * p.drag + p.gravity;
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rotation += p.rotationSpeed;
+                    p.alpha -= 0.012;
+
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rotation * Math.PI) / 180);
+                    ctx.globalAlpha = Math.max(0, p.alpha);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                    ctx.restore();
+                });
+
+                confettiParticles = confettiParticles.filter((p) => p.alpha > 0 && p.y < canvas.height + 30);
+
+                if (confettiParticles.length > 0) {
+                    confettiAnimId = requestAnimationFrame(animateConfetti);
+                } else {
+                    confettiAnimId = null;
+                }
+            }
+
+            // イベントリスナー登録
+            selectBtn.addEventListener('click', handleSelectPresenter);
+            resetBtn.addEventListener('click', () => resetOrder(true));
+            shuffleMembersBtn.addEventListener('click', () => {
+                initMembers(false);
+                showToast('新しい候補者5名を生成しました');
+            });
+
+            // 初期起動
+            initMembers(true);
+        })();
+    </script>
+</body>
+</html>
